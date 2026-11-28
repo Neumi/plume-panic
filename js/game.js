@@ -8,6 +8,7 @@
 const THREE = window.THREE;
 const { buildRov } = window.DeepRun;
 const { addScore, nameLastRun, recordRun, topScores } = window.DeepRun.local;
+const world = window.DeepRun.global || { enabled: false }; // global high scores (js/global.js), when set up in js/config.js
 const N = window.DeepRun.NAMES; // ROV, institute, vehicles, fleet: js/names.js (public) or names-crew.js
 for (const el of document.querySelectorAll(".rov-name")) el.textContent = N.rov;
 
@@ -2838,7 +2839,8 @@ function gameOver() {
   $("seen").textContent = list.length ? `Dive report: ${list.join(" · ")}` : "";
   buildGallery(g.seen);
   $("dropout").hidden = true;
-  last_run = { score, distance: Math.floor(g.s), items: g.items, seafloor: g.floor.name.slice(0, 100), passed: g.passedN, seen: { ...g.seen } };
+  last_run = { score, distance: Math.floor(g.s), items: g.items, seafloor: g.floor.name.slice(0, 100), passed: g.passedN, seen: { ...g.seen },
+    seconds: Math.round(g.diveT * 10) / 10 };
   reportRun(g.why); // every run counts on the stats page
   saved = score <= 0;
   $("name-row").hidden = saved;
@@ -2864,15 +2866,29 @@ addEventListener("pagehide", () => { // leaving in the middle of a dive
 async function saveScore() {
   if (saved || !last_run) return;
   saved = true;
+  boardAsk++; // a world list still loading would cover this result
   const name = $("name").value.trim();
   store.set("deeprun.name", name);
   $("save").disabled = true;
   $("save").textContent = "Saving…";
+  const run = { ...last_run, name: name || "Anonymous" };
+  let local = null;
+  try { local = addScore(run); nameLastRun(name); } catch { /* this browser keeps nothing: the global list may still take it */ }
   try {
-    const r = addScore({ ...last_run, name: name || "Anonymous" });
-    nameLastRun(name);
-    board($("board2"), r.top, r.rank);
-    $("save").textContent = r.rank ? `Saved: #${r.rank}` : "Saved";
+    if (world.enabled) {
+      try {
+        const r = await world.addScore(run);
+        board($("board2"), r.top, r.rank, true);
+        $("save").textContent = r.rank ? `Saved: #${r.rank} in the world` : "Saved";
+        return;
+      } catch (e) {
+        if (!local) throw e;
+        $("stats").textContent += ` · not in the world list (${e.message}), kept on this device`;
+      }
+    }
+    if (!local) throw new Error("this browser doesn't keep data (private mode?)");
+    board($("board2"), local.top, local.rank);
+    $("save").textContent = local.rank ? `Saved: #${local.rank}` : "Saved";
   } catch (e) {
     saved = false;
     $("save").disabled = false;
@@ -2881,7 +2897,7 @@ async function saveScore() {
   }
 }
 
-function board(el, top, rank = null) {
+function board(el, top, rank = null, global = false) {
   if (!top) { el.replaceChildren(); return; }
   const rows = top.map((r, i) => {
     const tr = document.createElement("tr");
@@ -2903,7 +2919,7 @@ function board(el, top, rank = null) {
   });
   const table = document.createElement("table");
   const head = document.createElement("tr");
-  for (const [t, short, c] of [["#", "#", "n"], ["High scores", "High scores", "who"], ["Score", "Score", "n"], ["Distance", "Dist.", "n"], ["Passed", "Pass", "n"], ["Seen", "", "seen"]]) {
+  for (const [t, short, c] of [["#", "#", "n"], [global ? "World high scores" : "High scores", global ? "World" : "High scores", "who"], ["Score", "Score", "n"], ["Distance", "Dist.", "n"], ["Passed", "Pass", "n"], ["Seen", "", "seen"]]) {
     const th = document.createElement("th");
     th.append(Object.assign(document.createElement("span"), { className: "long", textContent: t }),
       Object.assign(document.createElement("span"), { className: "short", textContent: short }));
@@ -2914,15 +2930,21 @@ function board(el, top, rank = null) {
   table.append(head, ...rows);
   if (!rows.length) {
     const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = 6; td.textContent = "No scores on this device yet."; td.style.color = "var(--dim)";
+    td.colSpan = 6; td.textContent = global ? "No scores yet: be the first!" : "No scores on this device yet."; td.style.color = "var(--dim)";
     tr.append(td); table.append(tr);
   }
   el.replaceChildren(table);
   const me = el.querySelector("tr.me"); // your place, in the middle of the scroll box
   if (me) el.scrollTop = me.offsetTop - el.clientHeight / 2;
 }
+let boardAsk = 0;
 function loadBoard(el) {
-  try { board(el, topScores()); } catch { board(el, null); }
+  try { board(el, topScores()); } catch { board(el, null); } // at once: this device's list
+  if (!world.enabled) return;
+  const ask = ++boardAsk;
+  world.topScores().then((top) => {
+    if (ask === boardAsk && !(el.id === "board2" && saved && el.querySelector("tr.me"))) board(el, top, null, true);
+  }).catch(() => { /* offline or server asleep: this device's list stays */ });
 }
 
 function setPaused(on) {
@@ -3855,7 +3877,7 @@ window.addEventListener("blur", () => setPaused(true));
 
 // the name for the high score list: the last one typed
 $("name").value = store.get("deeprun.name") || "";
-$("as").textContent = "Scores and stats stay on this device.";
+$("as").textContent = world.enabled ? "High scores are shared with everyone · your stats stay on this device." : "Scores and stats stay on this device.";
 
 if (new URLSearchParams(location.search).has("debug")) { // for testing: set g.score etc., look at models
   window.deeprun = g;
