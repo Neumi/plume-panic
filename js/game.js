@@ -440,6 +440,8 @@ Object.assign(M, {
   strobe: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   strobeOff: new THREE.MeshBasicMaterial({ color: 0x334048 }),
   wire: new THREE.MeshBasicMaterial({ color: 0x8fa3ad }),
+  plankton: new THREE.MeshBasicMaterial({ color: 0xe8f4f0, wireframe: true, transparent: true, opacity: 0.55 }), // the net mesh
+  multinetMouth: new THREE.MeshBasicMaterial({ color: 0xe8f4f0, transparent: true, opacity: 0.12, depthWrite: false }),
   egg: new THREE.MeshStandardMaterial({ color: 0xfff8ea, emissive: 0x9a8f7c, metalness: 0.05, roughness: 0.15 }), // polished white sculpture, bright even down here
   eggCrack: new THREE.MeshBasicMaterial({ color: 0x120d08 }),
   porcelain: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x6a6a6a, roughness: 0.15, metalness: 0.05 }),
@@ -517,7 +519,7 @@ function limb(g, a, b, r, hex) { g.add(tube3(a, b, r, pmat(hex))); }
 // pose: "sit" (on something, waving), "ride" (astride), "stand" (hip at y 0, feet at -0.9);
 // arms: null (sit: one waves), "hold" (both forward: a pole), "camera" (one on the shoulder camera, one on the lens)
 function makePerson({ shirt, pants, hair = null, cap = null, hardhat = null, glasses = false, shoes = 0x222222, laces = null, pose = "sit", hull = 0.4,
-  longHair = false, spikes = true, beard = null, arms = null }) {
+  longHair = false, spikes = true, beard = null, arms = null, curls = null, shades = null, boots = false }) {
   const g = new THREE.Group();
   const SKIN = 0xf0c8a0;
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.58, 0.24), pmat(shirt));
@@ -581,6 +583,25 @@ function makePerson({ shirt, pants, hair = null, cap = null, hardhat = null, gla
     limb(g, [-0.018, 0.8, 0.128], [0.018, 0.8, 0.128], 0.007, 0x111111);
     for (const x of [-0.093, 0.093]) limb(g, [x, 0.8, 0.125], [x * 1.35, 0.81, 0.02], 0.007, 0x111111);
   }
+  if (curls) { // curly hair: little balls round the back and sides of the head, below a helmet
+    for (let k = 0; k < 22; k++) {
+      const a = -Math.PI * 0.6 + (k / 21) * Math.PI * 1.2 + rand(-0.06, 0.06), y = 0.64 + (k % 4) * 0.055 + rand(-0.02, 0.02); // 0 = the back
+      const c = new THREE.Mesh(new THREE.SphereGeometry(rand(0.045, 0.06), 6, 5), pmat(curls));
+      c.position.set(Math.sin(a) * 0.15, y, -Math.cos(a) * 0.14 - 0.01);
+      g.add(c);
+    }
+  }
+  if (shades) { // sunglasses: coloured frames, dark lenses
+    const lens = pmat(0x8a0d12);
+    for (const x of [-0.058, 0.058]) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.05, 0.015), lens);
+      l.position.set(x, 0.8, 0.13);
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.065, 0.012), pmat(shades));
+      f.position.set(x, 0.8, 0.123);
+      g.add(f, l);
+    }
+    for (const x of [-0.105, 0.105]) limb(g, [x, 0.81, 0.12], [x * 1.3, 0.81, 0.01], 0.008, shades);
+  }
   // legs and shoes
   for (const sx of [-1, 1]) {
     const hip = [sx * 0.11, 0.02, 0];
@@ -592,6 +613,11 @@ function makePerson({ shirt, pants, hair = null, cap = null, hardhat = null, gla
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.26), pmat(shoes));
     shoe.position.set(foot[0], foot[1] - 0.04, foot[2] + 0.07);
     g.add(shoe);
+    if (boots) { // the boot shaft up the shin
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.075, 0.24, 10), pmat(shoes));
+      shaft.position.set(foot[0], foot[1] + 0.1, foot[2] - 0.01);
+      g.add(shaft);
+    }
     if (laces) {
       const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.13), pmat(laces));
       l.position.set(foot[0], foot[1] + 0.01, foot[2] + 0.1);
@@ -792,6 +818,42 @@ Object.assign(MAKE, {
     const rider = makePerson({ shirt: 0x2f6b3a, pants: 0x30343c, hair: 0x2a7dff }); // sitting on top, waving
     rider.position.set(0.45, H + 0.1, D - 0.15);
     rider.scale.setScalar(1.25);
+    g.add(rider);
+    g.userData.wave = rider.userData.wave;
+    return g;
+  },
+  multinet: () => { // a multinet: a steel frame with five plankton nets side by side, towed on its wire
+    const g = new THREE.Group();
+    const W = 1.35, H0 = 0.6, H1 = 2.5, D = 0.7;
+    for (const x of [-W, W]) for (const z of [-D, D]) g.add(tube3([x, H0, z], [x, H1, z], 0.08, M.frame));
+    for (const y of [H0, H1]) {
+      g.add(tube3([-W, y, -D], [W, y, -D], 0.08, M.frame), tube3([-W, y, D], [W, y, D], 0.08, M.frame));
+      g.add(tube3([-W, y, -D], [-W, y, D], 0.08, M.frame), tube3([W, y, -D], [W, y, D], 0.08, M.frame));
+    }
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(2 * W, H1 - H0, 0.12), M.multinetMouth);
+    mouth.position.set(0, (H0 + H1) / 2, -D);
+    g.add(mouth);
+    const cod = [0xff5a1f, 0xffc928, 0x4fe3ff, 0x7ccf3a, 0xd38cff];
+    for (let i = 0; i < 5; i++) { // the nets trail behind (towards +z), each ends in a cod end
+      const x = -W + 0.27 + i * ((2 * W - 0.54) / 4);
+      const net = new THREE.Mesh(new THREE.ConeGeometry(0.27, 4.2, 10, 4, true), M.plankton);
+      net.rotation.x = Math.PI / 2;
+      net.position.set(x, (H0 + H1) / 2 - 0.15, D + 2.1);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 10), pmat(cod[i]));
+      cup.rotation.x = Math.PI / 2;
+      cup.position.set(x, (H0 + H1) / 2 - 0.15, D + 4.25);
+      g.add(net, cup);
+    }
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.2, 12), M.steel); // the motor unit that opens and closes the nets
+    motor.rotation.z = Math.PI / 2;
+    motor.position.set(-0.55, H1 + 0.3, -0.2);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), M.amber);
+    lamp.position.set(-1.2, H1 + 0.3, -0.2);
+    g.add(motor, lamp, tube3([0, H1, -D], [0, 120, -8], 0.07, M.wire));
+    g.userData.lights = [lamp];
+    const rider = makePerson({ shirt: 0x7b2fbf, pants: 0x5a2390, hardhat: 0xff6fb5, shoes: 0xff6fb5, boots: true, curls: 0x6b3b1f, shades: 0xe0201f, pose: "sit" });
+    rider.position.set(0.55, H1 + 0.1, D - 0.1); // on the top of the frame, legs over the nets, waving
+    rider.scale.setScalar(1.3);
     g.add(rider);
     g.userData.wave = rider.userData.wave;
     return g;
@@ -1082,12 +1144,13 @@ const JAR = 7, JAR_BONUS = 1000; // sea cucumbers in a full pickle jar; its bonu
 const POWERS = new Set(["magnet", "shield", "turbo"]);
 const OVER = new Set(["rock", "corer", "chamber", "crate"]); // climb over these
 const UNDER = new Set(["net", "girder"]); // dive under these
-const BLOCK = new Set(["chimney", "lander", "mooring", "container", "ofos", "boxcorer", "multicorer", "egg"]); // change lanes
+const BLOCK = new Set(["chimney", "lander", "mooring", "container", "ofos", "multinet", "boxcorer", "multicorer", "egg"]); // change lanes
+const TOWED = new Set(["ofos", "multinet"]); // towed along the track by the ship: they drift across the lanes
 const DROPS = new Set(["boxcorer", "multicorer", "egg"]); // come down from above as the ROV gets close
-const REACH = { container: 3.3, ofos: 2.2, lander: 1.9, egg: 1.9 }; // how far along the track they reach (m); else 1.4
+const REACH = { container: 3.3, ofos: 2.2, multinet: 2.8, lander: 1.9, egg: 1.9 }; // how far along the track they reach (m); else 1.4
 const HEIGHT = { egg: 5 }; // blocking things: the ROV only gets over them this high up; else 4
 const COLOR = { nodule: 0xffb13b, cucumber: 0x7ccf3a, tube: 0x4fe3ff, bell: 0xffd34d, magnet: 0xd38cff, shield: 0x4fe3ff, turbo: 0xff5a1f, rock: 0xc9b48a,
-  net: 0xbfe0d0, chimney: 0xff5a1f, lander: 0xffc928, mooring: 0xffe14a, corer: 0xff3b2f, chamber: 0x9aa4ab, ofos: 0xffc928,
+  net: 0xbfe0d0, chimney: 0xff5a1f, lander: 0xffc928, mooring: 0xffe14a, corer: 0xff3b2f, chamber: 0x9aa4ab, ofos: 0xffc928, multinet: 0xff6fb5,
   container: 0x2f6fb0, crate: 0x7a4a2c, girder: 0x7a4a2c, boxcorer: 0x9aa4ab, multicorer: 0xffc928, egg: 0xf6efe2 };
 const WHY = {
   rock: "You hit a boulder: ↑ climbs over them.",
@@ -1098,6 +1161,7 @@ const WHY = {
   corer: "You ploughed through a push-core site: ↑ climbs over experiments.",
   chamber: "You flattened a benthic chamber: ↑ climbs over experiments.",
   ofos: "You rammed the OFOS. The whole ship watched it on the live feed.",
+  multinet: "The multinet caught you. Net 3: one ROV, slightly used.",
   container: "You hit a stack of containers inside the wreck: change lanes.",
   crate: "You hit cargo in the hold: ↑ climbs over it.",
   girder: "You hit a fallen girder: ↓ dives under them.",
@@ -1154,7 +1218,7 @@ function spawnRow(s, speed) {
   else {
     // obstacles in 1 or 2 lanes (3 at speed, with one passable), nodules in a free lane or over a rock
     const lanes = [0, 1, 2].sort(() => Math.random() - 0.5);
-    const ofos = things.some((t) => !t.gone && t.type === "ofos"); // it drifts across lanes: keep room
+    const ofos = things.some((t) => !t.gone && TOWED.has(t.type)); // it drifts across lanes: keep room
     const n = ofos ? 1 : Math.random() < 0.45 + hard * 0.35 + MODE.busy ? (Math.random() < 0.15 + hard * 0.45 + MODE.busy ? 3 : 2) : 1;
     const kinds = [];
     for (let i = 0; i < n; i++) kinds.push(pick(["rock", "rock", "net", "net", "chimney", "lander", "mooring", "corer", "chamber", "boxcorer", "multicorer"]));
@@ -2389,7 +2453,7 @@ function spawnCreature(s) {
 function seen(key) { g.seen[key] = (g.seen[key] || 0) + 1; }
 const SEEN = [ // key, icon, label: in this order on the list
   ...FLEET.map((f) => [f.name, f.icon, `${f.name} wreck`]),
-  ["bell", "🔔", "ship's bells"], ["ofos", "📷", "OFOS dodged"], ["ofosfly", "📸", "OFOS fly-bys"], ["auv", "🤖", `AUV ${N.auv}`],
+  ["bell", "🔔", "ship's bells"], ["ofos", "📷", "OFOS dodged"], ["multinet", "🥅", "multinets dodged"], ["ofosfly", "📸", "OFOS fly-bys"], ["auv", "🤖", `AUV ${N.auv}`],
   ["jago", "🛟", N.sub], ["picture", "🤳", "in the picture"], ["photobomb", "😎", "photobombs"], ["runner", "🏃", "the developer"],
 ["dumbo", "🐙", "Dumbo octopus"], ["jelly", "🪼", "jellyfish"], ["seapig", "🐷", "sea pigs"], ["crab", "🦀", "crabs"],
   ["starfish", "🌟", "sea stars"], ["crinoid", "🌸", "sea lilies"], ["sponge", "🏺", "glass sponges"], ["tubeworms", "🪱", "tube worms"], ["rattail", "🐟", "rattails"],
@@ -2815,7 +2879,7 @@ const g = {
   floor: new Seafloor(), s: 0, v: V0, lane: 1, x: 0, alt: ALT, altTarget: ALT, move: 0,
   score: 0, items: 0, mult: 1, magnet: 0, shield: false, turbo: 0, crashT: 0, why: "",
   combo: 0, comboT: 0, bestCombo: 0, milestone: 1000,
-  dark: 0, darkSaid: false, wreck: null, wreckAt: WRECK_AT, nextOfos: 0, chat: 0, nextFly: 0,
+  dark: 0, darkSaid: false, wreck: null, wreckAt: WRECK_AT, nextOfos: 0, nextNet: 0, chat: 0, nextFly: 0,
   passedN: 0, seen: {}, flip: 0, diveT: 0, reported: false, cukes: 0, nextHooks: rand(450, 800), devAt: 0, nextDumbo: 0, coffeeAt: 0, bergAt: 0, eqAt: 0, eq: null, party: 0, drop: 0, nextDrop: 0, plume: 0, plumeK: 0, nextPlume: 0,
 };
 let best = Number(store.get("deeprun.best")) || 0;
@@ -2848,7 +2912,7 @@ async function newRun() {
   things.length = 0;
   Object.assign(g, { floor, s: 0, v: V0, lane: 1, x: 0, alt: ALT, altTarget: ALT, move: 0, score: 0, items: 0, mult: 1,
     magnet: 0, shield: false, turbo: 0, crashT: 0, combo: 0, comboT: 0, bestCombo: 0, milestone: 1000,
-    dark: 0, darkSaid: false, wreck: null, wreckAt: WRECK_AT, nextOfos: rand(600, 1300), chat: rand(10, 18),
+    dark: 0, darkSaid: false, wreck: null, wreckAt: WRECK_AT, nextOfos: rand(600, 1300), nextNet: rand(900, 1700), chat: rand(10, 18),
     nextFly: rand(250, 500), passedN: 0, seen: {}, flip: 0, diveT: 0, reported: false, cukes: 0, nextHooks: rand(450, 800), eggAt: rand(EGG_AT[0], EGG_AT[1]), devAt: 0, nextDumbo: rand(180, 400),
     coffeeAt: rand(1300, 2300), bergAt: rand(2400, 3300), eqAt: rand(3800, 5000), eq: null, party: 0, drop: 0, nextDrop: rand(35, 70), plume: 0, plumeK: 0, nextPlume: rand(PLUME_FIRST[0], PLUME_FIRST[1]) });
   let dev = rand(DEV_AT[0], DEV_AT[1]); // the developer: not at the same time as Bergfest
@@ -3163,6 +3227,16 @@ function cucumberRain() { // a few seconds of cucumbers falling over the screen
 function passed(t) { // an obstacle went by: bonus for clearing it closely
   const dx = Math.abs(t.x - g.x);
   if (g.turbo > 0) return;
+  if (t.type === "multinet") {
+    seen("multinet");
+    if (dx < 5.5) {
+      sfx.combo();
+      addPoints(100, { ...t, alt: 4 }, "#ff6fb5");
+      popup("NOT PLANKTON!", t.x, floorY(t) + 6, -t.s, "#ff6fb5", true);
+      radio(pick(["Plankton team: Close! We almost had a very large copepod.", "Multinet: Net 4 open… and closed. Phew.", "Plankton team: Nice moves! Still not plankton."]));
+    }
+    return;
+  }
   if (t.type === "ofos") {
     seen("ofos");
     if (dx < 5.5) {
@@ -3200,6 +3274,7 @@ function smash(t) { // turbo: obstacles burst apart
   popup("SMASH!", t.x, y + 4, -t.s, "#ff7a1a", true);
   seen("smash");
   if (t.type === "ofos") { addPoints(175, { ...t, alt: 3 }, "#ff7a1a"); radio("Chief scientist: …that was our only OFOS."); }
+  else if (t.type === "multinet") { addPoints(175, { ...t, alt: 3 }, "#ff7a1a"); radio("Plankton team: Our nets! Five depth layers, all of them ROV now."); }
   else if (t.type === "lander" || t.type === "mooring") radio(pick(["Chief scientist: MY EXPERIMENT!", "Bridge: We'll put that in the cruise report as \"lost at sea\"."]));
   release(t);
 }
@@ -3264,11 +3339,21 @@ function events(dt) {
       if (!o.gone && !o.decor && o.x === LANES[side > 0 ? 2 : 0] && o.s > sh - 8 && o.s < sh + 30 && (BLOCK.has(o.type) || OVER.has(o.type) || UNDER.has(o.type))) release(o);
     }
   }
-  if (!g.wreck && g.s + AHEAD * 0.8 > g.nextOfos) {
+  if (!g.wreck && g.s + AHEAD * 0.8 > g.nextOfos && things.some((t) => !t.gone && t.type === "multinet")) g.nextOfos += 250; // one towed thing at a time
+  else if (!g.wreck && g.s + AHEAD * 0.8 > g.nextOfos) {
     const t = place("ofos", g.nextOfos, LANES[Math.floor(Math.random() * 3)], 0);
     t.lane = LANES.indexOf(t.x);
     g.nextOfos += rand(1000, 1900);
     radio(pick(["Bridge: OFOS is in the water. Keep clear of the tow wire!", "OFOS team: We're towing the OFOS through your area, sorry!", "Winch: OFOS at 3 m above ground, ROV please stay away."]));
+  }
+  if (!g.wreck && g.s + AHEAD * 0.8 > g.nextNet) {
+    if (things.some((t) => !t.gone && TOWED.has(t.type))) g.nextNet += 250; // one towed thing at a time
+    else {
+      const t = place("multinet", g.nextNet, LANES[Math.floor(Math.random() * 3)], 0);
+      t.lane = LANES.indexOf(t.x);
+      g.nextNet += rand(1300, 2200);
+      radio(pick(["Bridge: Multinet going down, five nets. Stay clear of it!", "Plankton team: Multinet in the water! Please don't be plankton.", "Winch: Multinet is close to the bottom. Heaving slowly, ROV keep away."]));
+    }
   }
 }
 // the cruise's rituals and mishaps: runner, Dumbo, Kaffee & Kuchen, Bergfest, equator, video dropouts
@@ -3471,7 +3556,7 @@ const gallery = { renderer: null, scene: null, items: [], w: 0, h: 0 };
 const noiseTex = new THREE.CanvasTexture(noise);
 noiseTex.magFilter = THREE.NearestFilter;
 const GALLERY = { // key → the model shown (fresh ones; wrecks are copies of the ones seen)
-  bell: () => MAKE.bell(), ofos: () => MAKE.ofos(), ofosfly: () => makeFlyOfos(), auv: () => makeAuv(), jago: () => makeSub(),
+  bell: () => MAKE.bell(), ofos: () => MAKE.ofos(), multinet: () => MAKE.multinet(), ofosfly: () => makeFlyOfos(), auv: () => makeAuv(), jago: () => makeSub(),
   picture: () => buildRov(), photobomb: () => MAKE.ofos(), runner: () => makeRunner(false),
   dumbo: () => MAKE.dumbo(), jelly: () => MAKE.jelly(), seapig: () => MAKE.seapig(), angler: () => MAKE.angler(),
   equator: () => MAKE.neptune(), corer: () => MAKE.multicorer(),
@@ -3699,10 +3784,12 @@ function update(dt, now) {
     if (t.gone) continue;
     const dz = t.s - g.s;
     if (dz < -15) { release(t); continue; }
-    if (t.type === "ofos") { // tows along slowly, changes lanes now and then, its strobe fires
+    if (TOWED.has(t.type)) { // tows along slowly, changes lanes now and then
       t.s += dt * 3.5;
       if ((t.drift = (t.drift ?? rand(2, 4)) - dt) <= 0) { t.lane = clamp((t.lane ?? LANES.indexOf(t.x)) + pick([-1, 1]), 0, 2); t.drift = rand(3, 6); }
       if (t.lane != null) t.x += (LANES[t.lane] - t.x) * Math.min(1, dt * 0.9);
+    }
+    if (t.type === "ofos") { // its strobe fires
       const on = now % 1300 < 90;
       t.obj.userData.strobe.material = on ? M.strobe : M.strobeOff;
       if (on && !t.flashed && dz > 0 && dz < 70) { flash(0.18, "#ffffff"); t.flashed = true; }
@@ -3812,13 +3899,13 @@ function update(dt, now) {
     } else if (t.obj.userData.lights) {
       for (const l of t.obj.userData.lights) l.visible = blinkOn;
     }
-    if (t.type === "ofos") { t.obj.position.y += 1.2 + Math.sin(now / 500) * 0.3; waveArm(t.obj, now); }
+    if (TOWED.has(t.type)) { t.obj.position.y += 1.2 + Math.sin(now / 500) * 0.3; waveArm(t.obj, now); }
     if (t.obj.userData.wave && DROPS.has(t.type)) waveArm(t.obj, now); // a corer rider
     if (t.type === "camwoman") { updateCam(t, dt, dz); continue; }
     if (g.state !== "run") continue;
     // obstacles: only within reach, in the ROV's lane
     const reach = REACH[t.type] || 1.4;
-    if (Math.abs(dz) < reach && Math.abs(t.x - g.x) < (t.type === "ofos" ? 2.5 : 2.2)) {
+    if (Math.abs(dz) < reach && Math.abs(t.x - g.x) < (TOWED.has(t.type) ? 2.5 : 2.2)) {
       const hit = (BLOCK.has(t.type) && t.alt < (HEIGHT[t.type] || 4)) || (OVER.has(t.type) && g.alt < 3.3) || (UNDER.has(t.type) && g.alt > NET_LOW - 0.25);
       if (hit) {
         if (g.turbo > 0) { smash(t); continue; }
