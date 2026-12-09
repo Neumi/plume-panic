@@ -2453,6 +2453,7 @@ function spawnCreature(s) {
 function seen(key) { g.seen[key] = (g.seen[key] || 0) + 1; }
 const SEEN = [ // key, icon, label: in this order on the list
   ...FLEET.map((f) => [f.name, f.icon, `${f.name} wreck`]),
+  ...FLEET.filter((f) => f.formerly).map((f) => [f.formerly, f.icon, `${f.name} wreck`]), // runs saved under the old names
   ["bell", "🔔", "ship's bells"], ["ofos", "📷", "OFOS dodged"], ["multinet", "🥅", "multinets dodged"], ["ofosfly", "📸", "OFOS fly-bys"], ["auv", "🤖", `AUV ${N.auv}`],
   ["jago", "🛟", N.sub], ["picture", "🤳", "in the picture"], ["photobomb", "😎", "photobombs"], ["runner", "🏃", "the developer"],
 ["dumbo", "🐙", "Dumbo octopus"], ["jelly", "🪼", "jellyfish"], ["seapig", "🐷", "sea pigs"], ["crab", "🦀", "crabs"],
@@ -3068,29 +3069,28 @@ function board(el, top, rank = null, global = false, m = mode) {
     const i = from - 1, place = from === to ? `${from}` : `${from}–${to}`;
     const tr = document.createElement("tr");
     if (rank != null && rank >= from && rank <= to) tr.className = "me";
-    const icons = seenList(r.seen, false).join(""), labels = seenList(r.seen, true).join("\n");
+    // what the dive saw: just how many kinds (the list is in the tooltip), so each row stays one line
+    const sights = seenList(r.seen, true), labels = sights.join("\n");
     for (const [text, cls] of [[place, "n"], [r.name, "who"], [r.score.toLocaleString("en"), "n"], [`${(r.distance || 0).toLocaleString("en")} m`, "n"],
-      [`${r.passed ?? "–"}`, "n"], [icons, "seen"]]) {
+      [`${r.passed ?? "–"}`, "n pass"], [sights.length ? `${sights.length}` : "–", "n seen"]]) {
       const td = document.createElement("td");
       td.textContent = text;
       if (cls) td.className = cls;
-      if (cls === "seen") td.title = labels;
-      if (cls === "who" && icons) { // phones: the icons go in one line under the name (no Seen column)
-        const mini = Object.assign(document.createElement("div"), { className: "mini", textContent: icons, title: labels });
-        td.append(mini);
-      }
+      if (cls === "n seen" && sights.length) td.title = labels;
+      if (cls === "who") td.title = sights.length ? `${r.name}\n\nSeen:\n${labels}` : r.name;
       tr.append(td);
     }
     return tr;
   });
   const table = document.createElement("table");
   const head = document.createElement("tr");
-  for (const [t, short, c] of [["#", "#", "n"], [`${global ? "World high scores" : "High scores"} · ${MODES[m].name}`, `${global ? "World" : "Scores"} · ${MODES[m].name}`, "who"], ["Score", "Score", "n"], ["Distance", "Dist.", "n"], ["Passed", "Pass", "n"], ["Seen", "", "seen"]]) {
+  for (const [t, short, c] of [["#", "#", "n"], [`${global ? "World high scores" : "High scores"} · ${MODES[m].name}`, `${global ? "World" : "Scores"} · ${MODES[m].name}`, "who"], ["Score", "Score", "n"], ["Distance", "Dist.", "n"], ["Passed", "Pass", "n pass"], ["Seen", "Seen", "n seen"]]) {
     const th = document.createElement("th");
     th.append(Object.assign(document.createElement("span"), { className: "long", textContent: t }),
       Object.assign(document.createElement("span"), { className: "short", textContent: short }));
     if (c) th.className = c;
     if (t === "Passed") th.title = "obstacles passed";
+    if (t === "Seen") th.title = "different things seen on the dive (hover a row for the list)";
     head.append(th);
   }
   table.append(head, ...rows);

@@ -44,7 +44,8 @@
     .plume.thick div { opacity: 1; }
     .plume small { display: block; font-size: 11px; font-weight: 500; opacity: .8; text-align: center; }
     .dropout small { display: block; font-size: 12px; font-weight: 500; opacity: .8; text-align: center; }
-    td.seen { font-size: 13px; letter-spacing: 1px; word-break: break-all; max-width: 7.5rem; }
+    td.seen { color: var(--dim); cursor: help; }
+    td.who { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* long names: … */
     .report { color: var(--dim); font-size: 12px; margin-top: .4rem; line-height: 1.5; }
     #over { gap: 18px; }
     #gallery { pointer-events: none; transition: none; }
@@ -60,19 +61,15 @@
     .touch { display: none; }
     @media (hover: none) and (pointer: coarse) { .touch { display: inline; } .keys { display: none; } }
     th .short { display: none; }
-    td .mini { display: none; }
     @media (max-width: 600px) {
       .card { padding: 18px 12px; }
       table { font-size: 13px; }
       th .long { display: none; } th .short { display: inline; }
-      th.seen, td.seen { display: none; }
-      td.who { width: 100%; max-width: 0; }
-      td.who, td .mini { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      td .mini { display: block; font-size: 11px; letter-spacing: 1px; margin-top: 1px; }
       td { padding: 5px 3px; }
       .how { font-size: 13px; gap: 5px 10px; }
       .big { font-size: 40px; }
     }
+    @media (max-width: 430px) { th.pass, td.pass, th.seen, td.seen { display: none; } } /* phones upright: name, score, distance */
     /* phones held sideways: little height, so everything compact */
     @media (max-height: 500px) {
       .overlay { padding: 8px; }
@@ -268,12 +265,12 @@
     <div class="card"><h1 style="font-size:40px">PAUSED</h1><button class="go" id="resume">Resume</button><div class="hint" id="paused-hint">P / Space / tap</div></div>
   </div>
   <script src="vendor/three/three.min.js"></script>
-  <script src="js/names.js?v=5"></script>
+  <script src="js/names.js?v=6"></script>
   <script src="js/names-crew.js"></script><!-- crew edition only: not published -->
-  <script src="js/local.js?v=5"></script>
-  <script src="js/config.js?v=5"></script>
-  <script src="js/global.js?v=5"></script>
-  <script src="js/rov.js?v=5"></script>
-  <script src="js/game.js?v=5"></script>
+  <script src="js/local.js?v=6"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/global.js?v=6"></script>
+  <script src="js/rov.js?v=6"></script>
+  <script src="js/game.js?v=6"></script>
 </body>
 </html>

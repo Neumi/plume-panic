@@ -1,4 +1,5 @@
-// The names in the game. This is the public edition, with made-up names throughout.
+// The names in the game. This is the public edition: the research ships have their real names,
+// everything else is made up.
 // js/names-crew.js, when it is there, is loaded after this file and replaces them for
 // the crew version; it is kept out of the published repository (.gitignore).
 window.DeepRun = window.DeepRun || {};
@@ -13,14 +14,15 @@ DeepRun.NAMES = {
   laptop: "laptop", // what the developer carries
   runner: { shirt: 0x2e8b57, text: "</>", cap: 0x1b1b1b, curls: false, laptop: 0x5a5f66, logo: false },
   // the research fleet, one of them as a wreck: length (m), colours, lettering, home port,
-  // icon in the dive report; NORDLICHT has a helicopter deck, MONDSCHEIN big lettering
+  // icon in the dive report; POLARSTERN has a helicopter deck, SONNE big lettering.
+  // formerly: the made-up name the ship had before (older saved runs still use it)
   fleet: [
-    { name: "MONDSCHEIN", len: 116, hull: 0x2b2f4a, house: W, funnel: 0xe8c547, band: 0x2b2f4a, crane: 0xe8c547, big: "RESEARCH", port: "EMDEN", icon: "🌙" },
-    { name: "NORDLICHT", len: 118, hull: 0x1f7a5a, house: W, funnel: W, band: 0x1f7a5a, crane: 0xf2b705, port: "BREMERHAVEN", helideck: true, icon: "🌌" },
-    { name: "KOMET", len: 98, hull: 0x5b2d6b, house: W, funnel: 0x5b2d6b, band: W, crane: 0xf2b705, port: "HAMBURG", icon: "☄️" },
-    { name: "LOTTE SEEFELD", len: 95, hull: 0x2f6f8f, house: W, funnel: W, band: 0x2f6f8f, crane: 0xf2b705, port: "ROSTOCK", icon: "⚓" },
-    { name: "VEGA", len: 55, hull: 0x8a3b1f, house: W, funnel: W, band: 0x8a3b1f, crane: 0xf2b705, port: "KIEL", icon: "✨" },
-    { name: "HERING", len: 55, hull: 0x5a6a78, house: W, funnel: W, band: 0x5a6a78, crane: 0xf2b705, port: "HELGOLAND", icon: "🐟" },
+    { name: "SONNE", formerly: "MONDSCHEIN", len: 116, hull: 0x1b1b1d, house: 0xb8221a, funnel: 0xb8221a, band: 0x1b1b1d, crane: 0xb8221a, big: "SCIENCE", port: "EMDEN", icon: "☀️" },
+    { name: "POLARSTERN", formerly: "NORDLICHT", len: 118, hull: 0xb3261e, house: W, funnel: W, band: 0xb3261e, crane: 0xf2b705, port: "BREMERHAVEN", helideck: true, icon: "⭐" },
+    { name: "METEOR", formerly: "KOMET", len: 98, hull: 0x1c3360, house: W, funnel: 0x1c3360, band: W, crane: 0xf2b705, port: "HAMBURG", icon: "☄️" },
+    { name: "MARIA S. MERIAN", formerly: "LOTTE SEEFELD", len: 95, hull: 0x22365e, house: W, funnel: W, band: 0x22365e, crane: 0xf2b705, port: "ROSTOCK", icon: "🦋" },
+    { name: "ALKOR", formerly: "VEGA", len: 55, hull: 0x24498a, house: W, funnel: W, band: 0x24498a, crane: 0xf2b705, port: "KIEL", icon: "✨" },
+    { name: "HEINCKE", formerly: "HERING", len: 55, hull: 0x2b5592, house: W, funnel: W, band: 0x2b5592, crane: 0xf2b705, port: "HELGOLAND", icon: "🐟" },
   ],
 };
 })();
