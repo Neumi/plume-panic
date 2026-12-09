@@ -1533,6 +1533,50 @@ function makeSub() { // the manned submersible (N.sub): yellow, a big round wind
   g.scale.setScalar(1.6);
   return g;
 }
+// Someone sitting on a big ship's anchor, swinging across the track on its chain like a pendulum: scenery only.
+const anchorM = new THREE.MeshStandardMaterial({ color: 0x3d4248, emissive: 0x0c0e10, metalness: 0.5, roughness: 0.6 });
+function makeAnchorRider() {
+  const g = new THREE.Group(); // origin: the bottom of the anchor's crown; the chain goes up (+y) towards the pivot
+  const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 4.9, 12), anchorM);
+  shank.position.y = 2.75;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.1, 8, 18), anchorM);
+  ring.position.y = 5.6;
+  const stock = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.4, 10), anchorM); // the cross bar
+  stock.rotation.z = Math.PI / 2;
+  stock.position.y = 4.4;
+  const arms = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.2, 10, 24, Math.PI), anchorM); // the curved arms
+  arms.rotation.z = Math.PI;
+  arms.position.y = 1.95;
+  g.add(shank, ring, stock, arms);
+  for (const sx of [-1, 1]) {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), anchorM);
+    ball.position.set(sx * 1.7, 4.4, 0);
+    const fluke = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.1, 4), anchorM); // the pointed blades
+    fluke.position.set(sx * 2.0, 2.35, 0);
+    fluke.rotation.z = -sx * 0.35;
+    fluke.scale.z = 0.45;
+    g.add(ball, fluke);
+  }
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.5, 10), anchorM);
+  crown.position.y = 0.12;
+  crown.rotation.x = Math.PI;
+  g.add(crown);
+  for (let i = 0; i < 6; i++) { // a few chain links, then the wire up to the ship
+    const link = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.07, 6, 12), anchorM);
+    link.scale.set(0.75, 1.3, 1);
+    link.position.y = 6.25 + i * 0.58;
+    link.rotation.y = i % 2 ? Math.PI / 2 : 0;
+    g.add(link);
+  }
+  g.add(tube3([0, 9.5, 0], [0, 200, 0], 0.09, M.wire));
+  const rider = makePerson({ shirt: 0xd8402a, pants: 0x2a3550, hair: 0xffd23a, shoes: 0xf2f2f2 }); // on the cross bar, legs dangling, waving
+  rider.position.set(0.85, 4.55, 0.05);
+  rider.scale.setScalar(1.6);
+  g.add(rider);
+  g.userData.wave = rider.userData.wave;
+  g.scale.setScalar(1.25);
+  return g;
+}
 function makeFlyOfos() {
   const g = MAKE.ofos();
   const beam = flashBeam();
@@ -1547,7 +1591,7 @@ scene.add(flyLight);
 const flyObjs = {};
 let fly = null;
 function startFly(kind) {
-  const obj = (flyObjs[kind] ||= { auv: makeAuv, jago: makeSub, ofos: makeFlyOfos, elevator: makeElevator }[kind]());
+  const obj = (flyObjs[kind] ||= { auv: makeAuv, jago: makeSub, ofos: makeFlyOfos, elevator: makeElevator, anchor: makeAnchorRider }[kind]());
   if (!obj.parent) scene.add(obj);
   const dir = Math.random() < 0.5 ? 1 : -1;
   obj.visible = true;
@@ -1558,6 +1602,7 @@ function startFly(kind) {
   if (boat) seen("dinghy");
   fly = { kind, obj, dir, t: 0, dur: kind === "auv" ? 4.5 : 6, alt: kind === "auv" ? rand(8, 10) : kind === "jago" ? rand(7, 9) : rand(6.5, 8), shot: 0.3, on: 0, shotHit: false };
   if (kind === "elevator") { startElevator(); return; }
+  if (kind === "anchor") { startAnchor(); return; }
   if (boat) radio(pick([`Boat crew: ${N.auv}! We were supposed to tow YOU!`, "Bridge: The AUV recovery is going… creatively.", "Boat crew: Release the painter! RELEASE THE PAINTER!"]));
   else radio(kind === "jago"
     ? pick([`${N.institute}: ${N.sub} is diving nearby. Wave to the pilots!`, `${N.sub}: We see you. Don't come closer, we have only one window.`, `Bridge: ${N.sub} is on its way back up, give way.`])
@@ -1629,6 +1674,30 @@ function updateElevator(f, dt, now) {
     t.fly = { vx: (xt - x) / T, vs: (st - s) / T, vy: 12.5 * T * 0.5 + rand(2, 5) / T, spin: [rand(-6, 6), rand(-6, 6)] };
   }
 }
+// The anchor rider: one long swing across the track, from high on one side, low over the middle, high on the other.
+const ANCHOR_L = 34, ANCHOR_SWING = 0.75; // chain length to the pivot (m), widest angle (rad)
+function startAnchor() {
+  const f = fly;
+  f.obj.rotation.set(0, 0, 0); // the rider faces the camera whichever way it swings
+  beamMat.opacity = 0;
+  f.dur = 5.5;
+  f.alt = rand(8.5, 10.5); // above the obstacles on the track
+  tone(70, 1.6, { type: "sawtooth", gain: 0.05, slide: 0.6 }); // the chain groans
+  radio(pick(["Bosun: Who let go of the anchor?! … And who is SITTING on it?", "Bridge: Anchor watch reports one (1) passenger. Carry on.",
+    "Deck crew: Wheee! Best seat on the ship!", "Chief scientist: That's not in the dive plan. Neither is the person."]));
+}
+function updateAnchor(f, dt, now) {
+  f.t += dt;
+  const k = f.t / f.dur;
+  if (k >= 1) { endFly(); return; }
+  const th = -f.dir * ANCHOR_SWING * Math.cos(Math.PI * k); // pendulum: slow at the ends, fastest in the middle
+  const x = ANCHOR_L * Math.sin(th), lift = ANCHOR_L * (1 - Math.cos(th));
+  const s = g.s + 50 - 22 * k; // ahead of the ROV, coming closer
+  const ground = g.floor.h(s, x), track = g.floor.h(s, 0);
+  f.obj.position.set(x, Math.max(ground + 2.5, track + f.alt + lift), -s);
+  f.obj.rotation.set(0, Math.sin(now / 700) * 0.25, th); // tilts along the chain, turns a little
+  waveArm(f.obj, now);
+}
 function endFly() {
   if (!fly) return;
   fly.obj.visible = false;
@@ -1639,6 +1708,7 @@ function updateFly(dt, now) {
   const f = fly;
   if (!f) return;
   if (f.kind === "elevator") { updateElevator(f, dt, now); return; }
+  if (f.kind === "anchor") { updateAnchor(f, dt, now); return; }
   f.t += dt;
   const k = f.t / f.dur;
   if (k >= 1) { endFly(); return; }
@@ -2317,7 +2387,7 @@ const SEEN = [ // key, icon, label: in this order on the list
   ["starfish", "🌟", "sea stars"], ["crinoid", "🌸", "sea lilies"], ["sponge", "🏺", "glass sponges"], ["tubeworms", "🪱", "tube worms"], ["rattail", "🐟", "rattails"],
   ["angler", "🎣", "anglerfish"], ["coffee", "☕", "Kaffee & Kuchen"], ["bergfest", "🎉", "Bergfest"], ["equator", "🔱", "equator crossing"],
   ["midnight", "🌑", "midnight zone"], ["corer", "🧪", "corers landing"], ["rider", "🧑‍🔬", "corer riders"], ["egg", "🥚", "egg sculptures"],
-  ["dinghy", "🛶", "AUV towing the boat"], ["elevator", "🛗", "ELEVATOR BOI"], ["hooked", "🪝", "hooked by the deck crew"], ["camera", "🎬", "flipped by the film crew"],
+  ["dinghy", "🛶", "AUV towing the boat"], ["elevator", "🛗", "ELEVATOR BOI"], ["anchor", "⚓", "anchor riders"], ["hooked", "🪝", "hooked by the deck crew"], ["camera", "🎬", "flipped by the film crew"],
   ["pickles", "🫙", "pickle jars filled"], ["toilet", "🚽", "deep-sea toilet"], ["hut", "🏠", "deep-sea lab"], ["smash", "💥", "turbo smashes"], ["dropout", "📺", "video dropouts"], ["plume", "🌫️", "sediment plumes"],
 ];
 function seenList(s, withLabels) {
@@ -3139,7 +3209,7 @@ function events(dt) {
   }
   insiders(dt);
   if (!fly && !g.wreck && g.s > g.nextFly) {
-    startFly(pick(["auv", "auv", "jago", "ofos", "elevator"]));
+    startFly(pick(["auv", "auv", "jago", "ofos", "elevator", "anchor"]));
     g.nextFly = g.s + rand(550, 1100);
   }
   if (g.eggAt && !g.wreck && g.s > g.eggAt) { // the egg, once: alone in its row, so there's a way round
@@ -3374,7 +3444,7 @@ const GALLERY = { // key → the model shown (fresh ones; wrecks are copies of t
   equator: () => MAKE.neptune(), corer: () => MAKE.multicorer(),
   rider: () => { const c = MAKE.boxcorer(); c.userData.riders[1].visible = true; c.userData.wave = c.userData.riders[1].userData.wave; return c; },
   dinghy: () => { const a = makeAuv(); a.userData.boat.visible = true; a.userData.wave = a.userData.boatWave; return a; },
-  elevator: () => makeElevator(), pickles: () => MAKE.jar(), crab: () => MAKE.crab(), starfish: () => MAKE.starfish(), crinoid: () => MAKE.crinoid(),
+  elevator: () => makeElevator(), anchor: () => makeAnchorRider(), pickles: () => MAKE.jar(), crab: () => MAKE.crab(), starfish: () => MAKE.starfish(), crinoid: () => MAKE.crinoid(),
   sponge: () => MAKE.sponge(), tubeworms: () => MAKE.tubeworms(), rattail: () => MAKE.rattail(), hooked: () => MAKE.hooks(), camera: () => MAKE.camwoman(), toilet: () => MAKE.toilet(), hut: () => MAKE.hut(), egg: () => { const e = MAKE.egg(); e.userData.crack.visible = true; return e; }, smash: () => MAKE.rock(), midnight: () => MAKE.angler(),
   coffee: () => { const c = new THREE.Group(), a = MAKE.cake(), b = MAKE.coffee(); a.position.x = -0.6; b.position.x = 0.7; c.add(a, b); return c; },
   bergfest: () => { // the ROV on its head, in lametta
