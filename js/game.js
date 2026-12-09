@@ -479,7 +479,7 @@ const signMap = textTexture(256, 128, (x, w, h) => {
   x.font = "16px sans-serif"; x.fillText("(yes, this means you)", w / 2, 108);
 });
 M.sign = new THREE.MeshBasicMaterial({ map: signMap });
-// A ship's side, painted: hull colour, big lettering, the German flag, her name and home port.
+// A ship's side, painted: hull colour, big lettering, the German flag (ships with flag: true), her name and home port.
 // Mapped by the side wall's own coordinates (m): x along the ship, y up from the seafloor.
 function sideMaterial(ship) {
   const L = ship.len;
@@ -498,9 +498,11 @@ function sideMaterial(ship) {
     x.fillStyle = "#f4f1e6"; x.textAlign = "center";
     x.font = "900 150px sans-serif";
     x.fillText(ship.big || ship.name, X(-0.29 * L), Y(4.5), X(-0.1 * L) - X(-0.47 * L));
-    const fx = X(0.11 * L), fw = X(0.26 * L) - fx, fy = Y(13.5), fh = Y(6.5) - fy; // the flag: black, red, gold
-    x.fillStyle = "#f4f1e6"; x.fillRect(fx - 4, fy - 4, fw + 8, fh + 8);
-    [["#000000", 0], ["#dd0000", 1], ["#ffce00", 2]].forEach(([c, i]) => { x.fillStyle = c; x.fillRect(fx, fy + (i * fh) / 3, fw, fh / 3 + 1); });
+    if (ship.flag) {
+      const fx = X(0.11 * L), fw = X(0.26 * L) - fx, fy = Y(13.5), fh = Y(6.5) - fy; // the flag: black, red, gold
+      x.fillStyle = "#f4f1e6"; x.fillRect(fx - 4, fy - 4, fw + 8, fh + 8);
+      [["#000000", 0], ["#dd0000", 1], ["#ffce00", 2]].forEach(([c, i]) => { x.fillStyle = c; x.fillRect(fx, fy + (i * fh) / 3, fw, fh / 3 + 1); });
+    }
     x.fillStyle = "#f4f1e6";
     if (ship.big) { x.font = "900 70px sans-serif"; x.fillText(ship.name, X(0.39 * L), Y(11.5), X(0.48 * L) - X(0.29 * L)); }
     x.font = "bold 34px sans-serif";

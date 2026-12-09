@@ -14,10 +14,10 @@ DeepRun.NAMES = {
   laptop: "laptop", // what the developer carries
   runner: { shirt: 0x2e8b57, text: "</>", cap: 0x1b1b1b, curls: false, laptop: 0x5a5f66, logo: false },
   // the research fleet, one of them as a wreck: length (m), colours, lettering, home port,
-  // icon in the dive report; POLARSTERN has a helicopter deck, SONNE big lettering.
+  // icon in the dive report; POLARSTERN has a helicopter deck, SONNE big lettering and the flag on her side.
   // formerly: the made-up name the ship had before (older saved runs still use it)
   fleet: [
-    { name: "SONNE", formerly: "MONDSCHEIN", len: 116, hull: 0x1b1b1d, house: 0xb8221a, funnel: 0xb8221a, band: 0x1b1b1d, crane: 0xb8221a, big: "SCIENCE", port: "EMDEN", icon: "☀️" },
+    { name: "SONNE", formerly: "MONDSCHEIN", len: 116, hull: 0x1b1b1d, house: 0xb8221a, funnel: 0xb8221a, band: 0x1b1b1d, crane: 0xb8221a, big: "SCIENCE", port: "EMDEN", icon: "☀️", flag: true },
     { name: "POLARSTERN", formerly: "NORDLICHT", len: 118, hull: 0xb3261e, house: W, funnel: W, band: 0xb3261e, crane: 0xf2b705, port: "BREMERHAVEN", helideck: true, icon: "⭐" },
     { name: "METEOR", formerly: "KOMET", len: 98, hull: 0x1c3360, house: W, funnel: 0x1c3360, band: W, crane: 0xf2b705, port: "HAMBURG", icon: "☄️" },
     { name: "MARIA S. MERIAN", formerly: "LOTTE SEEFELD", len: 95, hull: 0x22365e, house: W, funnel: W, band: 0x22365e, crane: 0xf2b705, port: "ROSTOCK", icon: "🦋" },
