@@ -1149,7 +1149,7 @@ const UNDER = new Set(["net", "girder"]); // dive under these
 const BLOCK = new Set(["chimney", "lander", "mooring", "container", "ofos", "multinet", "boxcorer", "multicorer", "egg"]); // change lanes
 const TOWED = new Set(["ofos", "multinet"]); // towed along the track by the ship: they drift across the lanes
 const DROPS = new Set(["boxcorer", "multicorer", "egg"]); // come down from above as the ROV gets close
-const REACH = { container: 3.3, ofos: 2.2, multinet: 2.8, lander: 1.9, egg: 1.9 }; // how far along the track they reach (m); else 1.4
+const REACH = { container: 3.3, ofos: 2.2, lander: 1.9, egg: 1.9 }; // how far along the track they reach (m); else 1.4
 const HEIGHT = { egg: 5 }; // blocking things: the ROV only gets over them this high up; else 4
 const COLOR = { nodule: 0xffb13b, cucumber: 0x7ccf3a, tube: 0x4fe3ff, bell: 0xffd34d, magnet: 0xd38cff, shield: 0x4fe3ff, turbo: 0xff5a1f, rock: 0xc9b48a,
   net: 0xbfe0d0, chimney: 0xff5a1f, lander: 0xffc928, mooring: 0xffe14a, corer: 0xff3b2f, chamber: 0x9aa4ab, ofos: 0xffc928, multinet: 0xff6fb5,
@@ -1771,6 +1771,58 @@ function updateAnchor(f, dt, now) {
   f.obj.position.set(x, Math.max(ground + 2.5, track + f.alt + lift), -s);
   f.obj.rotation.set(0, Math.sin(now / 700) * 0.25, th); // tilts along the chain, turns a little
   waveArm(f.obj, now);
+}
+// The multinet: towed along the track in front of the ROV (not across it like the OFOS). It catches
+// up from far ahead, then the ship's speed surges: it drops back until its nets trail over the ROV,
+// then pulls ahead again, changing lanes while it is well ahead. After a while it veers off to one
+// side, up and away.
+const MN_FAR = 150, MN_SURGE = 5.5; // where it appears (m ahead); seconds from one close pass to the next
+function updateMultinet(t, dt, now, blinkOn) {
+  const m = t.mn;
+  m.T += dt;
+  if (m.phase === "in") { // catching up from far ahead
+    m.dz += (24 - m.dz) * Math.min(1, dt * 0.7);
+    if (m.dz < 28) {
+      Object.assign(m, { phase: "follow", T: 0, dur: rand(9, 13), turn: rand(1.5, 2.5) });
+      radio(pick(["Plankton team: We're towing right in front of you. Keep out of our lane!", "Winch: Ship is speeding up and slowing down, the nets will swing back to you!",
+        "Bridge: Multinet ahead on your track. Don't follow too closely."]));
+    }
+  } else if (m.phase === "follow") {
+    const target = 14 + 12 * Math.cos(Math.PI * 2 * (m.T / MN_SURGE + 0.15)); // 2 to 26 m ahead
+    m.dz += (target - m.dz) * Math.min(1, dt * 2);
+    if ((m.turn -= dt) <= 0 && m.dz > 16) { t.lane = t.lane === 1 ? pick([0, 2]) : 1; m.turn = rand(2.5, 4); } // only well ahead: no surprise
+    if (m.dz < 9 && Math.abs(t.x - g.x) < 5.5) m.close = true;
+    if (m.T > m.dur || (g.wreck && g.wreck.s0 - g.s < 160)) {
+      Object.assign(m, { phase: "out", side: t.x < -0.5 ? -1 : t.x > 0.5 ? 1 : pick([-1, 1]), v: 0 });
+      if (g.state === "run") {
+        seen("multinet");
+        if (m.close) {
+          sfx.combo();
+          addPoints(150, { ...t, alt: 4 }, "#ff6fb5");
+          popup("NOT PLANKTON!", t.x, floorY(t) + 6, -t.s, "#ff6fb5", true);
+        }
+        radio(pick(["Plankton team: Close! We almost had a very large copepod.", "Multinet: All five nets closed. Heaving up!", "Plankton team: Nice moves! Still not plankton."]));
+      }
+    }
+  } else { // out: off to the side, up, ahead
+    m.v += dt * 6;
+    m.dz += dt * (6 + m.v);
+    t.x += m.side * dt * (3 + m.v);
+    t.alt += dt * (1 + m.v * 0.4);
+    if (Math.abs(t.x) > 22) { release(t); return; }
+  }
+  if (m.phase !== "out") t.x += (LANES[t.lane] - t.x) * Math.min(1, dt * 1.3);
+  t.s = g.s + m.dz;
+  const swing = m.phase === "out" ? -m.side * 0.35 : (t.x - LANES[t.lane]) * 0.08; // turns a little as it changes course
+  t.obj.rotation.set(0, swing, 0);
+  t.obj.position.set(t.x, g.floor.h(t.s, t.x) + t.alt + 1.2 + Math.sin(now / 500) * 0.3, -t.s);
+  waveArm(t.obj, now);
+  for (const l of t.obj.userData.lights) l.visible = blinkOn;
+  // the frame and the nets trailing behind it (towards the ROV): about 1 m to 5.5 m in front of its position
+  if (g.state === "run" && m.phase !== "out" && m.dz > -1.5 && m.dz < 5.8 && Math.abs(t.x - g.x) < 2.5) {
+    if (g.turbo > 0) { smash(t); return; }
+    if (!crash(WHY.multinet)) release(t);
+  }
 }
 function endFly() {
   if (!fly) return;
@@ -3229,16 +3281,6 @@ function cucumberRain() { // a few seconds of cucumbers falling over the screen
 function passed(t) { // an obstacle went by: bonus for clearing it closely
   const dx = Math.abs(t.x - g.x);
   if (g.turbo > 0) return;
-  if (t.type === "multinet") {
-    seen("multinet");
-    if (dx < 5.5) {
-      sfx.combo();
-      addPoints(100, { ...t, alt: 4 }, "#ff6fb5");
-      popup("NOT PLANKTON!", t.x, floorY(t) + 6, -t.s, "#ff6fb5", true);
-      radio(pick(["Plankton team: Close! We almost had a very large copepod.", "Multinet: Net 4 open… and closed. Phew.", "Plankton team: Nice moves! Still not plankton."]));
-    }
-    return;
-  }
   if (t.type === "ofos") {
     seen("ofos");
     if (dx < 5.5) {
@@ -3348,12 +3390,13 @@ function events(dt) {
     g.nextOfos += rand(1000, 1900);
     radio(pick(["Bridge: OFOS is in the water. Keep clear of the tow wire!", "OFOS team: We're towing the OFOS through your area, sorry!", "Winch: OFOS at 3 m above ground, ROV please stay away."]));
   }
-  if (!g.wreck && g.s + AHEAD * 0.8 > g.nextNet) {
+  if (!g.wreck && g.state === "run" && g.s > g.nextNet) {
     if (things.some((t) => !t.gone && TOWED.has(t.type))) g.nextNet += 250; // one towed thing at a time
     else {
-      const t = place("multinet", g.nextNet, LANES[Math.floor(Math.random() * 3)], 0);
+      const t = place("multinet", g.s + MN_FAR, LANES[Math.floor(Math.random() * 3)], 0);
       t.lane = LANES.indexOf(t.x);
-      g.nextNet += rand(1300, 2200);
+      t.mn = { phase: "in", T: 0, dz: MN_FAR, close: false };
+      g.nextNet = g.s + rand(1300, 2200);
       radio(pick(["Bridge: Multinet going down, five nets. Stay clear of it!", "Plankton team: Multinet in the water! Please don't be plankton.", "Winch: Multinet is close to the bottom. Heaving slowly, ROV keep away."]));
     }
   }
@@ -3786,7 +3829,8 @@ function update(dt, now) {
     if (t.gone) continue;
     const dz = t.s - g.s;
     if (dz < -15) { release(t); continue; }
-    if (TOWED.has(t.type)) { // tows along slowly, changes lanes now and then
+    if (t.type === "multinet") { updateMultinet(t, dt, now, blinkOn); continue; }
+    if (t.type === "ofos") { // tows along slowly, changes lanes now and then
       t.s += dt * 3.5;
       if ((t.drift = (t.drift ?? rand(2, 4)) - dt) <= 0) { t.lane = clamp((t.lane ?? LANES.indexOf(t.x)) + pick([-1, 1]), 0, 2); t.drift = rand(3, 6); }
       if (t.lane != null) t.x += (LANES[t.lane] - t.x) * Math.min(1, dt * 0.9);
@@ -3901,13 +3945,13 @@ function update(dt, now) {
     } else if (t.obj.userData.lights) {
       for (const l of t.obj.userData.lights) l.visible = blinkOn;
     }
-    if (TOWED.has(t.type)) { t.obj.position.y += 1.2 + Math.sin(now / 500) * 0.3; waveArm(t.obj, now); }
+    if (t.type === "ofos") { t.obj.position.y += 1.2 + Math.sin(now / 500) * 0.3; waveArm(t.obj, now); }
     if (t.obj.userData.wave && DROPS.has(t.type)) waveArm(t.obj, now); // a corer rider
     if (t.type === "camwoman") { updateCam(t, dt, dz); continue; }
     if (g.state !== "run") continue;
     // obstacles: only within reach, in the ROV's lane
     const reach = REACH[t.type] || 1.4;
-    if (Math.abs(dz) < reach && Math.abs(t.x - g.x) < (TOWED.has(t.type) ? 2.5 : 2.2)) {
+    if (Math.abs(dz) < reach && Math.abs(t.x - g.x) < (t.type === "ofos" ? 2.5 : 2.2)) {
       const hit = (BLOCK.has(t.type) && t.alt < (HEIGHT[t.type] || 4)) || (OVER.has(t.type) && g.alt < 3.3) || (UNDER.has(t.type) && g.alt > NET_LOW - 0.25);
       if (hit) {
         if (g.turbo > 0) { smash(t); continue; }
