@@ -17,7 +17,15 @@ const LANES = [-4, 0, 4];
 const CHUNK = 40, CHUNKS = 8, WIDTH = 84, SEG_X = 42, SEG_Z = 20; // terrain pieces (m)
 const COL_STEP = 4, COL_MAX = 42; // terrain samples across the track (m)
 const ALT = 2.4, ALT_UP = 6.8, ALT_DOWN = 0.85, MOVE_TIME = 0.62; // ROV above the seafloor (m), s
-const V0 = 26, VMAX = 58, ACCEL = 0.006; // m/s, and m/s more per metre run
+// Difficulty: start speed, top speed (m/s), m/s more per metre run; row spacing (× the usual);
+// obstacle lanes (added to the chance of 2 and 3 blocked lanes); chance of a nodules-only row.
+const MODES = {
+  easy:   { name: "Easy",   v0: 20, vmax: 42, accel: 0.0035, gap: 1.35, busy: -0.3,  coins: 0.32 },
+  medium: { name: "Medium", v0: 26, vmax: 58, accel: 0.006,  gap: 1,    busy: 0,     coins: 0.2 },
+  hard:   { name: "Hard",   v0: 30, vmax: 68, accel: 0.008,  gap: 0.88, busy: 0.15,  coins: 0.14 },
+};
+let mode = "medium", MODE = MODES.medium;
+let V0 = 26, VMAX = 58, ACCEL = 0.006; // set from MODE (setMode)
 const AHEAD = 260; // things are placed this far ahead (m)
 const MAGNET_S = 9, MAGNET_RANGE = 16, TURBO_S = 4.5, TURBO_X = 1.55;
 const SAMPLE_CHANCE = 0.12, POWER_CHANCE = 0.07;
@@ -1136,18 +1144,18 @@ function spawnRow(s, speed) {
     return;
   }
   const hard = clamp((speed - V0) / (VMAX - V0), 0, 1);
-  if (r < 0.12) {
+  if (r < 0.12 * MODE.coins / 0.2) {
     const lane = Math.floor(Math.random() * 3), n = 8 + Math.floor(Math.random() * 5);
     const cuke = Math.random() < 0.25; // sometimes the line ends in a sea cucumber
     coinLine(s, lane, cuke ? n - 1 : n);
     if (cuke) place("cucumber", s + (n - 1) * 3.6, LANES[lane], ALT);
   }
-  else if (r < 0.2) coinZigzag(s, 12);
+  else if (r < MODE.coins) coinZigzag(s, 12);
   else {
     // obstacles in 1 or 2 lanes (3 at speed, with one passable), nodules in a free lane or over a rock
     const lanes = [0, 1, 2].sort(() => Math.random() - 0.5);
     const ofos = things.some((t) => !t.gone && t.type === "ofos"); // it drifts across lanes: keep room
-    const n = ofos ? 1 : Math.random() < 0.45 + hard * 0.35 ? (Math.random() < 0.15 + hard * 0.45 ? 3 : 2) : 1;
+    const n = ofos ? 1 : Math.random() < 0.45 + hard * 0.35 + MODE.busy ? (Math.random() < 0.15 + hard * 0.45 + MODE.busy ? 3 : 2) : 1;
     const kinds = [];
     for (let i = 0; i < n; i++) kinds.push(pick(["rock", "rock", "net", "net", "chimney", "lander", "mooring", "corer", "chamber", "boxcorer", "multicorer"]));
     if (n === 3) { // one lane must stay passable: at most one that blocks it all
@@ -2814,6 +2822,21 @@ let best = Number(store.get("deeprun.best")) || 0;
 $("best").textContent = best.toLocaleString("en");
 $("mute").textContent = muted ? "🔇" : "🔊";
 let saved = true; // the last run's score is on the list (or was not worth saving)
+function setMode(m) { // the difficulty buttons on the start and game-over cards
+  if (!MODES[m]) m = "medium";
+  mode = m; MODE = MODES[m];
+  ({ v0: V0, vmax: VMAX, accel: ACCEL } = MODE);
+  if (g.state !== "run" && g.state !== "crash") g.v = V0;
+  store.set("deeprun.mode", m);
+  for (const b of document.querySelectorAll(".modes button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+}
+setMode(store.get("deeprun.mode") || "medium");
+for (const b of document.querySelectorAll(".modes button")) b.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (b.dataset.mode === mode) return;
+  setMode(b.dataset.mode);
+  loadBoard($("start").hidden ? $("board2") : $("board1"));
+});
 
 async function newRun() {
   g.state = "loading";
@@ -2848,7 +2871,7 @@ async function newRun() {
   g.state = "ready";
   window.deeprunOk = true; // loaded: game.html's startup check stops waiting
   $("play").disabled = false;
-  $("play").textContent = "Dive!";
+  $("play").textContent = "Dive Dive Dive";
 }
 
 async function start() {
@@ -2904,13 +2927,13 @@ function gameOver() {
   $("why").textContent = g.why;
   $("final").textContent = score.toLocaleString("en");
   $("newbest").hidden = !isBest;
-  $("stats").textContent = `${Math.floor(g.s).toLocaleString("en")} m · ${g.items} collected · ${g.passedN} obstacles passed · best combo ${g.bestCombo} · ${g.floor.name}`;
+  $("stats").textContent = `${Math.floor(g.s).toLocaleString("en")} m · ${g.items} collected · ${g.passedN} obstacles passed · best combo ${g.bestCombo} · ${g.floor.name} · ${MODE.name}`;
   const list = seenList(g.seen, true);
   $("seen").textContent = list.length ? `Dive report: ${list.join(" · ")}` : "";
   buildGallery(g.seen);
   $("dropout").hidden = true;
   last_run = { score, distance: Math.floor(g.s), items: g.items, seafloor: g.floor.name.slice(0, 100), passed: g.passedN, seen: { ...g.seen },
-    seconds: Math.round(g.diveT * 10) / 10 };
+    seconds: Math.round(g.diveT * 10) / 10, mode };
   reportRun(g.why); // every run counts on the stats page
   saved = score <= 0;
   $("name-row").hidden = saved;
@@ -2928,7 +2951,7 @@ function reportRun(why) {
   g.reported = true;
   recordRun({ time: new Date().toISOString(), score: Math.floor(g.score), distance: Math.floor(g.s), items: g.items,
     seafloor: g.floor.name.slice(0, 100), passed: g.passedN, seen: { ...g.seen }, seconds: Math.round(g.diveT * 10) / 10,
-    why: why.slice(0, 200), name: ($("name").value.trim() || store.get("deeprun.name") || "").slice(0, 40) });
+    mode, why: why.slice(0, 200), name: ($("name").value.trim() || store.get("deeprun.name") || "").slice(0, 40) });
 }
 addEventListener("pagehide", () => { // leaving in the middle of a dive
   if ((g.state === "run" || g.state === "paused" || g.state === "crash") && g.s > 1) reportRun("Left the game mid-dive.");
@@ -2948,7 +2971,7 @@ async function saveScore() {
     if (world.enabled) {
       try {
         const r = await world.addScore(run);
-        board($("board2"), r.top, r.rank, true);
+        board($("board2"), r.top, r.rank, true, run.mode);
         $("save").textContent = r.rank ? `Saved: #${r.rank} in the world` : "Saved";
         return;
       } catch (e) {
@@ -2957,7 +2980,7 @@ async function saveScore() {
       }
     }
     if (!local) throw new Error("this browser doesn't keep data (private mode?)");
-    board($("board2"), local.top, local.rank);
+    board($("board2"), local.top, local.rank, false, run.mode);
     $("save").textContent = local.rank ? `Saved: #${local.rank}` : "Saved";
   } catch (e) {
     saved = false;
@@ -2967,13 +2990,22 @@ async function saveScore() {
   }
 }
 
-function board(el, top, rank = null, global = false) {
+function board(el, top, rank = null, global = false, m = mode) {
   if (!top) { el.replaceChildren(); return; }
-  const rows = top.map((r, i) => {
+  // one player's places in a row collapse into one line ("2–12"), showing their best
+  const groups = [];
+  const who = (r) => String(r.name || "").trim().toLowerCase();
+  top.forEach((r, i) => {
+    const last = groups.at(-1);
+    if (last && who(last.r) === who(r)) last.to = i + 1;
+    else groups.push({ r, from: i + 1, to: i + 1 });
+  });
+  const rows = groups.map(({ r, from, to }) => {
+    const i = from - 1, place = from === to ? `${from}` : `${from}–${to}`;
     const tr = document.createElement("tr");
-    if (rank === i + 1) tr.className = "me";
+    if (rank != null && rank >= from && rank <= to) tr.className = "me";
     const icons = seenList(r.seen, false).join(""), labels = seenList(r.seen, true).join("\n");
-    for (const [text, cls] of [[`${i + 1}`, "n"], [r.name, "who"], [r.score.toLocaleString("en"), "n"], [`${(r.distance || 0).toLocaleString("en")} m`, "n"],
+    for (const [text, cls] of [[place, "n"], [r.name, "who"], [r.score.toLocaleString("en"), "n"], [`${(r.distance || 0).toLocaleString("en")} m`, "n"],
       [`${r.passed ?? "–"}`, "n"], [icons, "seen"]]) {
       const td = document.createElement("td");
       td.textContent = text;
@@ -2989,7 +3021,7 @@ function board(el, top, rank = null, global = false) {
   });
   const table = document.createElement("table");
   const head = document.createElement("tr");
-  for (const [t, short, c] of [["#", "#", "n"], [global ? "World high scores" : "High scores", global ? "World" : "High scores", "who"], ["Score", "Score", "n"], ["Distance", "Dist.", "n"], ["Passed", "Pass", "n"], ["Seen", "", "seen"]]) {
+  for (const [t, short, c] of [["#", "#", "n"], [`${global ? "World high scores" : "High scores"} · ${MODES[m].name}`, `${global ? "World" : "Scores"} · ${MODES[m].name}`, "who"], ["Score", "Score", "n"], ["Distance", "Dist.", "n"], ["Passed", "Pass", "n"], ["Seen", "", "seen"]]) {
     const th = document.createElement("th");
     th.append(Object.assign(document.createElement("span"), { className: "long", textContent: t }),
       Object.assign(document.createElement("span"), { className: "short", textContent: short }));
@@ -3009,11 +3041,12 @@ function board(el, top, rank = null, global = false) {
 }
 let boardAsk = 0;
 function loadBoard(el) {
-  try { board(el, topScores()); } catch { board(el, null); } // at once: this device's list
+  const m = mode;
+  try { board(el, topScores(m), null, false, m); } catch { board(el, null); } // at once: this device's list
   if (!world.enabled) return;
   const ask = ++boardAsk;
-  world.topScores().then((top) => {
-    if (ask === boardAsk && !(el.id === "board2" && saved && el.querySelector("tr.me"))) board(el, top, null, true);
+  world.topScores(m).then((top) => {
+    if (ask === boardAsk && m === mode && !(el.id === "board2" && saved && el.querySelector("tr.me"))) board(el, top, null, true, m);
   }).catch(() => { /* offline or server asleep: this device's list stays */ });
 }
 
@@ -3653,7 +3686,7 @@ function update(dt, now) {
       const w = g.wreck;
       if (w && !w.spawned && nextSpawn > w.s0 - 45) { spawnWreck(w); w.spawned = true; nextSpawn = w.s0 + WRECK_L + 35; continue; }
       spawnRow(nextSpawn, g.v);
-      nextSpawn += Math.max(24, g.v * rand(0.85, 1.25));
+      nextSpawn += Math.max(24, g.v * rand(0.85, 1.25)) * MODE.gap;
     }
     while (nextDecor < g.s + AHEAD) {
       const w = g.wreck;

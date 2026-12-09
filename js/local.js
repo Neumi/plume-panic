@@ -19,16 +19,20 @@ function write(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 
-/** The saved scores, best first. */
-function topScores() {
-  return read(SCORES).filter((r) => r && Number.isFinite(r.score)).sort((a, b) => b.score - a.score);
+const modeOf = (r) => r.mode || "medium"; // scores from before the difficulty setting: medium
+
+/** The saved scores of one difficulty (all, without one), best first. */
+function topScores(mode) {
+  return read(SCORES).filter((r) => r && Number.isFinite(r.score) && (!mode || modeOf(r) === mode)).sort((a, b) => b.score - a.score);
 }
 
 /** Saves a run with its name; returns its place (1 = best, null = not among the kept) and the list. */
 function addScore(run) {
   const entry = { ...run, name: String(run.name || "").trim().slice(0, 24) || "Anonymous", time: new Date().toISOString() };
-  const top = [...topScores(), entry].sort((a, b) => b.score - a.score).slice(0, KEEP);
-  if (!write(SCORES, top)) throw new Error("this browser doesn't keep data (private mode?)");
+  const m = modeOf(entry);
+  const top = [...topScores(m), entry].sort((a, b) => b.score - a.score).slice(0, KEEP); // KEEP per difficulty
+  const others = topScores().filter((r) => modeOf(r) !== m);
+  if (!write(SCORES, [...others, ...top])) throw new Error("this browser doesn't keep data (private mode?)");
   const i = top.indexOf(entry);
   return { rank: i < 0 ? null : i + 1, top };
 }

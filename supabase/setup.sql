@@ -27,6 +27,12 @@ create table if not exists public.scores (
 
 create index if not exists scores_score_idx on public.scores (score desc);
 
+-- Difficulty (added later): one list per setting; scores from before it count as medium.
+alter table public.scores add column if not exists difficulty text not null default 'medium';
+alter table public.scores drop constraint if exists difficulty_ok;
+alter table public.scores add constraint difficulty_ok check (difficulty in ('easy', 'medium', 'hard'));
+create index if not exists scores_difficulty_score_idx on public.scores (difficulty, score desc);
+
 -- Anyone may read scores and add new ones; nobody (from the browser) may change or delete them.
 alter table public.scores enable row level security;
 

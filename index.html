@@ -91,6 +91,7 @@
       #crowd { order: 6; }
       #board2 { order: 6; align-self: stretch; }
       #over .card > p { order: 7; }
+      .modes { margin-top: .2rem; }
     }
     .report-col { display: none; }
     @media (min-width: 980px) {
@@ -189,6 +190,9 @@
     .radio.show { animation: radio 4.2s ease-out forwards; }
     @keyframes radio { 0% { opacity: 0; transform: translate(-50%, 10px); } 8%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
     .name button:disabled { opacity: .6; cursor: default; }
+    .modes { display: flex; width: fit-content; margin: .5rem auto 0; padding: 3px; border-radius: 999px; background: #021219; border: 1px solid #4fe3ff33; }
+    .modes button { padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: var(--dim); font-size: 14px; font-weight: 700; cursor: pointer; }
+    .modes button[aria-pressed="true"] { background: #4fe3ff2a; color: var(--cyan); }
   </style>
 </head>
 <body>
@@ -228,6 +232,7 @@
         <b>🔬</b><span>science experiments everywhere: please don't touch</span>
         <b>🌫</b><span>sediment plumes: fly in and you see almost nothing for a few seconds</span>
       </div>
+      <div class="modes" role="group" aria-label="Difficulty"><button data-mode="easy">Easy</button><button data-mode="medium">Medium</button><button data-mode="hard">Hard</button></div>
       <button class="go" id="play" disabled>Loading…</button>
       <div class="hint" id="as"></div>
       <div id="board1" class="boardbox"></div>
@@ -248,7 +253,8 @@
         <input id="name" maxlength="24" placeholder="Your name" autocomplete="nickname" enterkeyhint="done">
         <button id="save">Save score</button>
       </div>
-      <button class="go" id="again">Dive again</button>
+      <div class="modes" role="group" aria-label="Difficulty"><button data-mode="easy">Easy</button><button data-mode="medium">Medium</button><button data-mode="hard">Hard</button></div>
+      <button class="go" id="again">Dive Dive Dive again!</button>
       <div class="hint"><span class="keys">Enter saves your score · Space dives again</span><span class="touch strip-hint">Swipe the dive report for more</span></div>
       <div class="hint crowd" id="crowd" hidden></div>
       <div id="board2" class="boardbox"></div>
@@ -262,12 +268,12 @@
     <div class="card"><h1 style="font-size:40px">PAUSED</h1><button class="go" id="resume">Resume</button><div class="hint" id="paused-hint">P / Space / tap</div></div>
   </div>
   <script src="vendor/three/three.min.js"></script>
-  <script src="js/names.js"></script>
+  <script src="js/names.js?v=4"></script>
   <script src="js/names-crew.js"></script><!-- crew edition only: not published -->
-  <script src="js/local.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/global.js"></script>
-  <script src="js/rov.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/local.js?v=4"></script>
+  <script src="js/config.js?v=4"></script>
+  <script src="js/global.js?v=4"></script>
+  <script src="js/rov.js?v=4"></script>
+  <script src="js/game.js?v=4"></script>
 </body>
 </html>

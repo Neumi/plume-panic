@@ -31,8 +31,8 @@ async function call(url, opts = {}) {
 }
 
 /** The best KEEP scores of everyone, best first. */
-async function topScores() {
-  const res = await call(`${base}?select=${COLS}&order=score.desc,created_at.asc&limit=${KEEP}`, { headers: headers() });
+async function topScores(mode = "medium") {
+  const res = await call(`${base}?select=${COLS}&difficulty=eq.${encodeURIComponent(mode)}&order=score.desc,created_at.asc&limit=${KEEP}`, { headers: headers() });
   return (await res.json()).filter((r) => r && Number.isFinite(r.score));
 }
 
@@ -43,12 +43,12 @@ async function addScore(run) {
     score: Math.floor(run.score), distance: Math.floor(run.distance || 0),
     passed: Math.floor(run.passed || 0), items: Math.floor(run.items || 0),
     seconds: Math.max(0.1, Number(run.seconds) || 0.1),
-    seafloor: String(run.seafloor || "").slice(0, 100), seen: run.seen || {},
+    seafloor: String(run.seafloor || "").slice(0, 100), seen: run.seen || {}, difficulty: run.mode || "medium",
   };
   await call(base, { method: "POST", headers: headers({ "Content-Type": "application/json", Prefer: "return=minimal" }), body: JSON.stringify(row) });
   const [top, better] = await Promise.all([
-    topScores(),
-    call(`${base}?select=id&score=gt.${row.score}`, { method: "HEAD", headers: headers({ Prefer: "count=exact" }) })
+    topScores(row.difficulty),
+    call(`${base}?select=id&difficulty=eq.${encodeURIComponent(row.difficulty)}&score=gt.${row.score}`, { method: "HEAD", headers: headers({ Prefer: "count=exact" }) })
       .then((r) => Number((r.headers.get("content-range") || "").split("/")[1]))
       .catch(() => NaN),
   ]);
